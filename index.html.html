@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Planicie con un árbol blanco</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#c3bb92;color:#26221c;font-family:system-ui,-apple-system,sans-serif}
+#c{display:block;width:100%;height:100%}
+#box{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;padding:14px;pointer-events:none}
+#in{max-width:min(92vw,760px);width:100%;background:rgba(246,241,226,.92);border:1px solid #3a342a;border-radius:16px;padding:14px 18px;box-shadow:0 8px 24px rgba(0,0,0,.18);pointer-events:auto}
+#txt{white-space:pre-line;font-style:italic;font-size:1.15em;margin:0 0 10px}
+.cod-azul{color:#2b7fff;font-style:normal;font-weight:600}
+button,input{font:inherit;color:inherit;background:transparent;border:1px solid;border-radius:20px;padding:5px 14px;margin:0 6px 6px 0}
+input{width:min(100%,320px)}
+</style></head><body>
+<canvas id="c" aria-label="Planicie con un árbol blanco"></canvas>
+<div id="box"><div id="in"><p id="txt" aria-live="polite"></p><div id="ops"></div></div></div>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d'),txt=document.getElementById('txt'),ops=document.getElementById('ops');
+let p={x:.2,y:.8},goal=null,keys={},talking=false,near=null,t=0;
+// ===== JUGABILIDAD: rimas, palabras clave y diálogo =====
+const R={
+hola:["Hola, viajera de blanco andar,\nhace mil lunas que espero escuchar.\nSiéntate un rato junto a mi raíz,\ny cuenta qué buscas en este país."],
+creador:["soy la luz principal una evidencia de vida y de creacion de nuestro señor, llegue aqui para servirte a ti y responder tus preguntas."],
+proposito:[{html:'toma, esto es algo que el señor a dejado para ti, espero que guardes esto con mucho cuidado, te servira mas adelante en tu viaje... <span class="cod-azul">874499391-1</span>'}],
+quien:["Soy el que guarda lo que el viento olvida,\nhoja por hoja, vida por vida.\nNo tengo boca y sin embargo canto,\nblanco es mi tronco, blanco mi manto."],
+yo:["Eres la niebla que aprendió a caminar,\nespuma perdida tan lejos del mar.\nTu nombre lo tienes guardado en el pecho:\nno es algo que falta, es algo que has hecho."],
+triste:["Si traes el alma cargada de gris,\ndeja que pese sobre mi raíz.\nNo hace falta que dejes hoy mismo el dolor,\nquien pide una mano ya busca calor."],
+miedo:["El miedo es sombra que crece en la tarde,\nparece un incendio y apenas arde.\nDa un paso pequeño, respira despacio,\nverás que la noche también tiene espacio."],
+sueno:["Sueña sin prisa, que el sueño es semilla,\nduerme en lo oscuro y después maravilla.\nYo fui una vez un deseo menudo\ny hoy toco el cielo con brazo desnudo."],
+feliz:["¡Qué dulce noticia me acabas de dar!\nMis ramas ya quieren ponerse a bailar.\nGuarda esa luz para el día nublado,\nque brilla dos veces lo bien recordado."],
+amor:["Querer es regar sin contar cada gota,\nes dar una flor aunque venga rota.\nQuien ama de veras no ata ni encierra:\nle deja a las alas su trozo de tierra."],
+adios:["Ve con la brisa, mi blanca visita,\nla puerta del campo jamás se te quita.\nSi un día la senda se vuelve confusa,\nvuelve a mi sombra, que nunca se excusa."],
+otro:["Esa palabra no está en mi follaje,\nmas todo se entiende al final del viaje.\nDímela distinto, con calma y sin prisa,\nque yo te respondo al son de la brisa.","El viento se lleva la mitad del sentido,\nquizá me he quedado un poco dormido.\nHáblame de sueños, de miedo o de amor,\ny abriré mis versos igual que una flor."]};
+const K=[['creador',/qui[eé]n te cre[oó]|tu creador|te cre[oó]/],['proposito',/tu prop[oó]sito|prop[oó]sito/],['quien',/qui[eé]n eres|tu nombre|eres t/],['yo',/qui[eé]n soy|mi nombre|record/],['triste',/trist|sol[ao]\b|llor|dolor|mal\b|pena/],['miedo',/miedo|temor|asust|ansi/],['sueno',/sue[nñ]|dese|futuro|quiero/],['feliz',/feliz|alegr|content|bien\b|genial/],['amor',/amor|am[oa]|quier/],['adios',/adi[oó]s|chao|hasta/],['hola',/hola|buen[oa]s|saludo/]];
+function btn(l,f){const b=document.createElement('button');b.textContent=l;b.onclick=f;ops.append(b)}
+function say(k){const a=R[k],v=a[Math.random()*a.length|0];
+if(typeof v==='object'&&v.html)txt.innerHTML=v.html;else txt.textContent=v;
+menu(k==='adios',k==='creador'?'proposito':null)}
+function menu(end,follow){ops.innerHTML='';
+if(end){btn('Alejarse',leave);return}
+if(follow){btn(follow==='proposito'?'tu proposito':follow,()=>say(follow))}
+[['quien te creo?','creador'],['¿Quién eres?','quien'],['¿Quién soy yo?','yo'],['Me siento triste','triste'],['Tengo miedo','miedo'],['Tengo un sueño','sueno'],['Hoy soy feliz','feliz'],['Háblame del amor','amor'],['Adiós','adios']].forEach(([l,k])=>btn(l,()=>say(k)));
+const i=document.createElement('input');i.placeholder='O escribe y pulsa Enter';i.onkeydown=e=>{if(e.key==='Enter'&&i.value.trim()){const s=i.value.toLowerCase(),m=K.find(k=>k[1].test(s));say(m?m[0]:'otro')}};ops.append(i)}
+function talk(){talking=true;goal=null;keys={};say('hola')}
+function leave(){talking=false;near=null;p.x=.5;p.y=Math.min(.97,.66+m*.2/H)}
+function idle(n){ops.innerHTML='';txt.textContent=n?'El árbol susurra tu llegada.':'Camina hasta el árbol: flechas, WASD o toca el suelo.';if(n)btn('Hablar con el árbol (E)',talk)}
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||talking)return;keys[e.key.toLowerCase()]=1;if(e.key.startsWith('Arrow'))e.preventDefault();if(e.key.toLowerCase()==='e'&&near)talk()});
+addEventListener('keyup',e=>delete keys[e.key.toLowerCase()]);
+addEventListener('blur',()=>keys={});
+c.onpointerdown=e=>{if(talking)return;const r=c.getBoundingClientRect();goal={x:(e.clientX-r.left)/r.width,y:Math.max(.14,Math.min(.97,(e.clientY-r.top)/r.height))}};
+// ===== ARTE: utilidades, flores, árbol (datos) =====
+let W=0,H=0,m=0,face=0;const bg=document.createElement('canvas'),puff=document.createElement('canvas');
+let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+const wind=(a,b)=>Math.sin(t*.025+a*5+b*3)+.4*Math.sin(t*.067+a*11);
+function dot(g,a,b,rx,ry,col,an){g.fillStyle=col;g.beginPath();g.ellipse(a,b,rx,ry,an||0,0,7);g.fill()}
+function line(g,pts,w,col){g.strokeStyle=col;g.lineWidth=w;g.lineCap='round';g.beginPath();g.moveTo(pts[0],pts[1]);g.quadraticCurveTo(pts[2],pts[3],pts[4],pts[5]);g.stroke()}
+const tufts=Array.from({length:520},()=>[rnd(),rnd(),.6+rnd()]);
+const bushes=[[.08,.3],[.03,.66],[.07,.79],[.22,.84],[.27,.95],[.72,.05],[.89,.12],[.94,.66],[.84,.89],[.95,.97],[.17,.18],[.64,.76]];
+puff.width=puff.height=128;
+{const g=puff.getContext('2d');for(let i=0;i<34;i++){const a=rnd()*7,r=Math.sqrt(rnd())*50,px=64+Math.cos(a)*r,py=64+Math.sin(a)*r*.7,z=5+rnd()*3;
+for(let k=0;k<5;k++){const q=k*1.256+a;dot(g,px+Math.cos(q)*z*.7,py+Math.sin(q)*z*.6+1.5,z*.66,z*.5,'rgba(128,108,92,.4)',q);
+dot(g,px+Math.cos(q)*z*.7,py+Math.sin(q)*z*.6,z*.62,z*.46,['#fffdf8','#f7efe4','#fff','#eee3d8'][i%4],q)}
+dot(g,px,py,1.7,1.7,'#b88a4a')}}
+function mk(an,len,d){return{an,len,d,kids:d>1?[-1,1].map(s=>mk(s*(.3+rnd()*.45),len*(.7+rnd()*.14),d-1)):[]}}
+const limbs=[[-1.45,.12],[-.75,.14],[.1,.12],[.8,.14],[1.5,.12]].map(l=>mk(l[0],l[1],5));
+// ===== ARTE: fondo, rocas y marco a pincel =====
+const frame=document.createElement('canvas');
+function stroke(g,a,b,an,len,w,col){for(let i=0;i<14;i++){const o=(rnd()-.5)*w,px=a-Math.sin(an)*o,py=b+Math.cos(an)*o,l=len*(.5+rnd()*.6);g.globalAlpha=.25+rnd()*.6;
+line(g,[px,py,px+Math.cos(an)*l/2+(rnd()-.5)*w*.4,py+Math.sin(an)*l/2+(rnd()-.5)*w*.4,px+Math.cos(an)*l,py+Math.sin(an)*l],.6+rnd()*w*.12,col)}g.globalAlpha=1}
+function rock(g,a,b,r){const pts=Array.from({length:9},(_,i)=>[a+Math.cos(i*.7)*r*(.7+rnd()*.5),b+Math.sin(i*.7)*r*(.45+rnd()*.3)]);
+g.beginPath();pts.forEach(q=>g.lineTo(...q));g.closePath();const gr=g.createLinearGradient(a,b-r,a,b+r*.7);gr.addColorStop(0,'#c9bea0');gr.addColorStop(1,'#57544a');g.fillStyle=gr;g.fill();g.strokeStyle='#38342c';g.lineWidth=1.3;g.stroke();
+for(let i=0;i<16;i++)stroke(g,a+(rnd()-.6)*r*1.2,b+(rnd()-.4)*r*.7,.5+rnd()*.5,r*.35,3,'#3f3b32');
+for(let i=0;i<14;i++)dot(g,a+(rnd()-.5)*r*2,b-r*.35+rnd()*r*.25,2.2,1.4,'#39452c')}
+function paint(){seed=99;bg.width=frame.width=W;bg.height=frame.height=H;const g=bg.getContext('2d');g.fillStyle='#c3bb92';g.fillRect(0,0,W,H);
+for(let i=0;i<420;i++){const a=rnd()*W,b=rnd()*H,r=m*(.03+rnd()*.11),col=['122,135,85','222,203,152','86,112,82','160,128,80'][i%4],gr=g.createRadialGradient(a,b,0,a,b,r);gr.addColorStop(0,`rgba(${col},.22)`);gr.addColorStop(1,`rgba(${col},0)`);g.fillStyle=gr;g.fillRect(a-r,b-r,r*2,r*2)}
+for(let i=0;i<1100;i++)stroke(g,rnd()*W,rnd()*H,-1.6+rnd()*.5,m*.012,4,i%3?'#707449':'#8d8558');
+for(const [a,b] of [[.82,.06],[.9,.05],[.94,.21],[.1,.87],[.18,.85],[.04,.42],[.92,.84],[.15,.35],[.43,.93],[.55,.98]]){rock(g,a*W,b*H,m*.045);rock(g,a*W+m*.05,b*H+m*.015,m*.024)}
+for(let i=0;i<260;i++){const a=rnd()*7,r=Math.sqrt(rnd());dot(g,W*.5+Math.cos(a)*r*m*.34,H*.66+Math.sin(a)*r*m*.17,1.8,1.3,'#f6f1e2')}
+for(let y=0;y<H;y+=3){g.fillStyle=`rgba(90,70,40,${.04+rnd()*.06})`;g.fillRect(0,y,W,1)}
+for(let v=0;v<W;v+=3){g.fillStyle=`rgba(255,245,215,${.03+rnd()*.06})`;g.fillRect(v,0,1,H)}
+const gr=g.createRadialGradient(W/2,H/2,m*.3,W/2,H/2,Math.hypot(W,H)*.6);gr.addColorStop(0,'rgba(120,85,40,0)');gr.addColorStop(1,'rgba(100,68,30,.38)');g.fillStyle=gr;g.fillRect(0,0,W,H);
+g.fillStyle='#26221c';g.font=`600 ${m*.045}px "KaiTi","STKaiti",serif`;[...'春和景明'].forEach((ch,i)=>g.fillText(ch,m*.075,m*(.11+i*.052)));
+for(const y of[.31,.355]){g.fillStyle='#a63a28';g.fillRect(m*.078,m*y,m*.034,m*.034);g.strokeStyle='#e8d9bd';g.strokeRect(m*.084,m*(y+.006),m*.022,m*.022)}
+const fg=frame.getContext('2d'),pap='#eee3c8',e=m*.028;
+for(let i=0;i<W;i+=e){stroke(fg,i,rnd()*e*.5,(rnd()-.5)*.25,e*3,e*1.4,pap);stroke(fg,i,H-rnd()*e*.5,(rnd()-.5)*.25,e*3,e*1.4,pap)}
+for(let i=0;i<H;i+=e){stroke(fg,rnd()*e*.5,i,1.57+(rnd()-.5)*.25,e*3,e*1.4,pap);stroke(fg,W-rnd()*e*.5,i,1.57+(rnd()-.5)*.25,e*3,e*1.4,pap)}
+for(const [a,b,sx,sy] of [[0,0,1,1],[W,0,-1,1],[0,H,1,-1],[W,H,-1,-1]])for(let i=0;i<7;i++){const o=i*e*.45;
+stroke(fg,a,b+sy*o,sx>0?0:Math.PI,m*(.22-i*.027),e,i<4?pap:'#3a342a');stroke(fg,a+sx*o,b,sy*1.57,m*(.22-i*.027),e,i<4?pap:'#3a342a')}}
+// ===== ARTE: hierba y arbustos =====
+function grass(){for(const [a,b,s] of tufts){const px=a*W,py=b*H,h=m*.022*s;let lean=wind(a,b)*h*.3;const dx=px-p.x*W,dy=py-p.y*H,d=Math.hypot(dx,dy);
+if(d<m*.09)lean+=Math.sign(dx)*(1-d/(m*.09))*h;
+for(let i=-1;i<2;i++)line(x,[px+i*3,py,px+i*4,py-h*.6,px+i*6+lean,py-h*(1-Math.abs(i)*.25)],1.2,s>1.1?'#66764a':'#848c5c')}
+for(const [a,b] of bushes)for(let i=0;i<26;i++){const an=i*2.4,r=m*.05*Math.sqrt(i/26);
+dot(x,a*W+Math.cos(an)*r+wind(a+i*.1,b)*2.5,b*H+Math.sin(an)*r*.6,m*.014,m*.006,i%3?'#4f6247':'#6d805a',an)}}
+// ===== ARTE: árbol y pétalos =====
+function branch(n,a,b,an,tips){an+=n.an+wind(a/W,b/H+n.d)*.012*(6-n.d);const l=n.len*m,e=a+Math.sin(an)*l,f=b-Math.cos(an)*l*.8;
+const q=[a,b,(a+e)/2+6,(b+f)/2-3,e,f],wd=m*.0012*n.d*n.d+1;line(x,q,wd+1.5,'#2c241e');line(x,q,wd*.6,'#6d5848');if(n.d<4)tips.push([e,f]);n.kids.forEach(k=>branch(k,e,f,an,tips))}
+function tree(){const a=W*.5,b=H*.64,top=b-m*.1,tips=[];
+dot(x,a,b+4,m*.22,m*.06,'rgba(60,70,40,.2)');
+line(x,[a-4,b,a+m*.025,b-m*.05,a,top],m*.035,'#6b5647');
+x.globalAlpha=p.y<.64&&Math.abs(p.x-.5)*W<m*.35&&(.64-p.y)*H<m*.45?.55:1;
+for(let i=-3;i<4;i++)line(x,[a,b-m*.02,a+i*m*.012,b,a+i*m*.028,b+m*.012+(i&1)*4],m*.008,'#3d3128');
+for(let i=-2;i<3;i++)line(x,[a+i*m*.006,b,a+i*m*.01+6,b-m*.05,a+i*m*.004,top],1.2,'#2a211b');
+limbs.forEach(n=>branch(n,a,top,0,tips));const s=m*.095;
+tips.forEach(([e,f],i)=>{x.drawImage(puff,e-s/2+wind(i,f/H)*1.5,f-s/2,s,s)});x.globalAlpha=1;
+for(let i=0;i<28;i++){const k=(t*.0015*(1+i%3*.3)+i*.137)%1;dot(x,a+((i*61%100)/100-.5)*m*.6+k*m*.2+Math.sin(t*.03+i)*8,b-m*.3+k*m*.4,3,1.8,'#fffaf2',t*.04+i)}}
+// ===== ARTE: personaje =====
+function girl(walk){const s=m*.14,a=p.x*W,b=p.y*H+(walk?Math.abs(Math.sin(t*.18))*-2:0),w=wind(p.x,p.y),f=walk?Math.sin(t*.18)*s*.08:0,dir=face>0?-1:1;
+dot(x,a,p.y*H,s*.3,s*.09,'rgba(50,55,35,.3)');
+const shape=(col,fn)=>{x.fillStyle=col;x.strokeStyle='#8b857c';x.lineWidth=1;x.beginPath();fn();x.closePath();x.fill();x.stroke()};
+shape('#fbf9f4',()=>{x.moveTo(a-s*.11,b-s*.55);x.quadraticCurveTo(a-s*.2,b-s*.3,a-s*.32+f+w*3,b);
+x.quadraticCurveTo(a-s*.1,b+s*.08+w*2,a,b);x.quadraticCurveTo(a+s*.15,b+s*.09-w*2,a+s*.32-f+w*4,b-s*.02);x.quadraticCurveTo(a+s*.2,b-s*.3,a+s*.11,b-s*.55)});
+for(const k of[-1,1])shape('#f2f0ea',()=>{x.moveTo(a+k*s*.08,b-s*.58);x.quadraticCurveTo(a+k*s*.28,b-s*.55,a+k*s*.36+w*5,b-s*.28);x.quadraticCurveTo(a+k*s*.25+w*3,b-s*.2,a+k*s*.12,b-s*.4)});
+line(x,[a-s*.11,b-s*.4,a,b-s*.37,a+s*.11,b-s*.4],2,'#c7c1b6');
+dot(x,a,b-s*.7,s*.13,s*.14,'#f0d2bf');
+shape('#fff',()=>{x.moveTo(a-s*.15,b-s*.68);x.bezierCurveTo(a-s*.2,b-s*.94,a+s*.2,b-s*.94,a+s*.15,b-s*.68);
+x.bezierCurveTo(a+s*(.17+dir*.1)+w*4,b-s*.5,a+dir*s*.3+w*8,b-s*.35,a+dir*s*(walk?.5:.3)+w*9,b-s*.2);
+x.quadraticCurveTo(a+dir*s*.05,b-s*.4,a+dir*s*.03,b-s*.66);x.quadraticCurveTo(a-dir*s*.02,b-s*.86,a-dir*s*.15,b-s*.68)});
+for(let i=0;i<4;i++)line(x,[a+dir*s*.08,b-s*.75,a+dir*s*(.22+i*.03),b-s*.6,a+dir*s*(.3+i*.06)+wind(i,p.y)*6,b-s*(.42-i*.07)],1,'#e4e0d8');
+dot(x,a-dir*s*.05,b-s*.69,1.6,2,'#3d3733')}
+// ===== BUCLE: movimiento (jugabilidad) y orden de dibujo =====
+function loop(){t++;const r=devicePixelRatio||1,cw=c.clientWidth,ch=c.clientHeight;
+if(cw!==W||ch!==H){W=cw;H=ch;m=Math.min(W,H);c.width=W*r;c.height=H*r;paint()}x.setTransform(r,0,0,r,0,0);
+let dx=(keys.arrowright||keys.d?1:0)-(keys.arrowleft||keys.a?1:0),dy=(keys.arrowdown||keys.s?1:0)-(keys.arrowup||keys.w?1:0);
+if(dx||dy)goal=null;else if(goal){const gx=goal.x-p.x,gy=goal.y-p.y,d=Math.hypot(gx,gy);if(d<.012)goal=null;else{dx=gx/d;dy=gy/d}}
+if(talking)dx=dy=0;else{p.x=Math.max(.05,Math.min(.95,p.x+dx*.004));p.y=Math.max(.14,Math.min(.97,p.y+dy*.004));
+const n=Math.hypot((p.x-.5)*W,(p.y-.66)*H)<m*.15;if(n!==near){near=n;idle(n)}}
+if(dx)face=dx;x.drawImage(bg,0,0,W,H);grass();
+const back=p.y<.64;if(back)girl(dx||dy);tree();if(!back)girl(dx||dy);x.drawImage(frame,0,0,W,H);requestAnimationFrame(loop)}
+loop();
+</script></body></html>
